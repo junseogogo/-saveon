@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스마트 전기요금 계산기</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN (시각화 그래프용) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Noto Sans KR & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* 레인지 슬라이더 스타일 */
+        input[type=range] {
+            accent-color: #2563eb;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- 헤더 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 text-white p-2.5 rounded-xl shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900">스마트 전기요금 계산기</h1>
+                    <p class="text-xs text-slate-500">월간 전력 소비량, 누진제 요금 계산 및 절약 시뮬레이터</p>
+                </div>
+            </div>
+            <div class="text-xs bg-blue-50 text-blue-700 px-3 py-1.5 rounded-full font-medium border border-blue-100">
+                주택용(저압) 누진제 기준 적용
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+        <!-- 상단 요약 카드 섹션 -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+            <!-- 총 월간 전력 소비량 -->
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col justify-between transition hover:shadow-md">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-medium text-slate-500">총 월간 전력 소비량</span>
+                    <span class="p-2 bg-amber-50 text-amber-600 rounded-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="totalKwh" class="text-3xl font-bold text-slate-900">0.0</span>
+                    <span class="text-base font-medium text-slate-500">kWh / 월</span>
+                </div>
+                <div id="tierBadge" class="mt-3 text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 inline-block w-fit">
+                    1단계 (200kWh 이하)
+                </div>
+            </div>
+
+            <!-- 예상 월간 전기요금 -->
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col justify-between transition hover:shadow-md">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-medium text-slate-500">예상 월간 전기요금</span>
+                    <span class="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="totalCost" class="text-3xl font-bold text-blue-600">0</span>
+                    <span class="text-base font-medium text-slate-500">원</span>
+                </div>
+                <p class="mt-3 text-xs text-slate-400">*기본요금+전력량요금+부가세(10%)+기금(3.7%) 포함 추정치</p>
+            </div>
+
+            <!-- 절약 시뮬레이션 요약 -->
+            <div class="bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl p-6 shadow-sm text-white flex flex-col justify-between transition hover:shadow-md">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-medium text-emerald-50">절약 시뮬레이션 예상 절감액</span>
+                    <span class="p-2 bg-white/20 rounded-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="savedCost" class="text-3xl font-bold">0</span>
+                    <span class="text-base font-medium text-emerald-100">원 절약</span>
+                </div>
+                <p class="mt-3 text-xs text-emerald-50">
+                    월 <span id="savedKwh" class="font-bold">0.0</span> kWh 절감 예상 (연간 약 <span id="savedYearly" class="font-bold">0</span>원)
+                </p>
+            </div>
+        </section>
+
+        <!-- 메인 2컬럼 그리드 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- 왼쪽: 전자제품 입력 및 목록 (5칸) -->
+            <div class="lg:col-span-5 space-y-6">
+                <!-- 새 제품 추가 카드 -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                    <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                        전자제품 추가
+                    </h2>
+                    <form id="applianceForm" class="space-y-4">
+                        <div>
+                            <label for="appName" class="block text-sm font-medium text-slate-700 mb-1">제품명</label>
+                            <input type="text" id="appName" placeholder="예: 에어컨, TV, 게이밍 PC" required
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="appWatts" class="block text-sm font-medium text-slate-700 mb-1">소비전력 (W)</label>
+                                <input type="number" id="appWatts" min="1" step="any" placeholder="예: 1500" required
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition">
+                            </div>
+                            <div>
+                                <label for="appHours" class="block text-sm font-medium text-slate-700 mb-1">하루 사용 시간</label>
+                                <input type="number" id="appHours" min="0.1" max="24" step="0.1" placeholder="예: 4.5" required
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition">
+                            </div>
+                        </div>
+                        <button type="submit"
+                            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-xl transition shadow-sm active:scale-[0.98]">
+                            목록에 추가하기
+                        </button>
+                    </form>
+
+                    <!-- 빠른 추가 버튼 -->
+                    <div class="mt-4 pt-4 border-t border-slate-100">
+                        <p class="text-xs text-slate-500 mb-2">자주 쓰는 제품 빠른 추가:</p>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="quickAdd('에어컨', 1800, 5)" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition">에어컨(1800W)</button>
+                            <button type="button" onclick="quickAdd('냉장고', 50, 24)" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition">냉장고(50W)</button>
+                            <button type="button" onclick="quickAdd('세탁기', 1000, 1)" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition">세탁기(1000W)</button>
+                            <button type="button" onclick="quickAdd('TV', 150, 4)" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition">TV(150W)</button>
+                            <button type="button" onclick="quickAdd('컴퓨터', 350, 5)" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition">PC(350W)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 등록된 제품 목록 -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-bold text-slate-900">등록된 제품 목록</h2>
+                        <span id="itemCount" class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">0개</span>
+                    </div>
+                    <div id="applianceList" class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+                        <!-- JS로 동적 생성 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 오른쪽: 그래프 및 절약 시뮬레이터 (7칸) -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- 사용 시간 단축 시뮬레이터 -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                사용 시간 절약 시뮬레이터
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5">모든 제품의 하루 사용 시간을 일정 비율로 줄였을 때의 변화를 확인하세요.</p>
+                        </div>
+                        <div class="bg-emerald-50 text-emerald-700 font-bold text-lg px-4 py-1.5 rounded-xl border border-emerald-200 text-center min-w-[90px]">
+                            -<span id="reductionPercentText">20</span>%
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <input type="range" id="reductionSlider" min="0" max="100" step="5" value="20" class="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-xs text-slate-400 font-medium">
+                            <span>0% (현재)</span>
+                            <span>20%</span>
+                            <span>40%</span>
+                            <span>60%</span>
+                            <span>80%</span>
+                            <span>100% 단축</span>
+                        </div>
+
+                        <!-- 비교 바 -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                                <p class="text-xs font-semibold text-slate-500 mb-1">현재 예상 요금</p>
+                                <p class="text-xl font-bold text-slate-800"><span id="compareCurrentCost">0</span>원</p>
+                                <p class="text-xs text-slate-500 mt-1">소비량: <span id="compareCurrentKwh">0.0</span> kWh</p>
+                            </div>
+                            <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-200">
+                                <p class="text-xs font-semibold text-emerald-700 mb-1">단축 후 예상 요금</p>
+                                <p class="text-xl font-bold text-emerald-700"><span id="compareReducedCost">0</span>원</p>
+                                <p class="text-xs text-emerald-600 mt-1">소비량: <span id="compareReducedKwh">0.0</span> kWh</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 제품별 전력 소비량 비교 그래프 -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                    <h2 class="text-lg font-bold text-slate-900 mb-1">제품별 월간 전력 소비량 비교</h2>
+                    <p class="text-xs text-slate-500 mb-4">현재 사용량(파랑)과 단축 시뮬레이션 후 사용량(초록)을 비교합니다 (단위: kWh)</p>
+                    <div class="relative w-full h-[280px] sm:h-[320px]">
+                        <canvas id="comparisonChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 맞춤형 전기 절약 팁 섹션 (추가됨) -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                                </svg>
+                                맞춤형 전기 절약 방법
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5">등록된 전자제품에 맞는 효율적인 전기 절약 팁을 확인해 보세요.</p>
+                        </div>
+                    </div>
+                    <div id="savingTipsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- JS로 동적 생성 -->
+                    </div>
+                </div>
+
+                <!-- 안내 메시지 -->
+                <div class="bg-blue-50/70 border border-blue-100 rounded-2xl p-4 text-xs text-blue-800 leading-relaxed">
+                    <strong>💡 계산 기준 안내:</strong> 월 30일 기준, 대한민국 주택용(저압) 전기요금 누진제 단가(1단계 ~200kWh: 120원 / 2단계 ~400kWh: 214.6원 / 3단계 400kWh 초과: 307.3원)와 기본요금(910원 / 1,600원 / 7,300원), 부가가치세(10%), 전력산업기반기금(3.7%)을 반영하여 산출한 추정치입니다. 실제 청구 금액은 기후환경요금, 연료비조정액, 할인 제도에 따라 달라질 수 있습니다.
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- 알림 메시지 토스트 -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-sm px-5 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        메시지
+    </div>
+
+    <script>
+        // 초기 샘플 데이터
+        let appliances = [
+            { id: 1, name: '에어컨 (거실)', watts: 1800, hours: 4.5 },
+            { id: 2, name: '냉장고', watts: 50, hours: 24 },
+            { id: 3, name: '게이밍 PC', watts: 350, hours: 5 },
+            { id: 4, name: 'TV', watts: 150, hours: 3.5 }
+        ];
+
+        let chartInstance = null;
+
+        // DOM 요소 참조
+        const applianceForm = document.getElementById('applianceForm');
+        const applianceList = document.getElementById('applianceList');
+        const reductionSlider = document.getElementById('reductionSlider');
+        const reductionPercentText = document.getElementById('reductionPercentText');
+
+        // 토스트 알림 함수 (alert 대체)
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2200);
+        }
+
+        // 대한민국 주택용(저압) 전기요금 누진제 계산 함수
+        function calculateElectricityBill(totalKwh) {
+            if (totalKwh <= 0) {
+                return { total: 0, tier: '사용 없음', tierClass: 'bg-slate-100 text-slate-600' };
+            }
+
+            let baseFee = 0;
+            let energyFee = 0;
+            let tierText = '';
+            let tierClass = '';
+
+            if (totalKwh <= 200) {
+                baseFee = 910;
+                energyFee = totalKwh * 120.0;
+                tierText = '1단계 (200kWh 이하)';
+                tierClass = 'bg-emerald-100 text-emerald-700';
+            } else if (totalKwh <= 400) {
+                baseFee = 1600;
+                energyFee = (200 * 120.0) + ((totalKwh - 200) * 214.6);
+                tierText = '2단계 (201~400kWh)';
+                tierClass = 'bg-amber-100 text-amber-700';
+            } else {
+                baseFee = 7300;
+                energyFee = (200 * 120.0) + (200 * 214.6) + ((totalKwh - 400) * 307.3);
+                tierText = '3단계 (400kWh 초과 - 누진 구간)';
+                tierClass = 'bg-rose-100 text-rose-700';
+            }
+
+            const subtotal = baseFee + energyFee;
+            const vat = subtotal * 0.10; // 부가가치세 10%
+            const fund = subtotal * 0.037; // 전력산업기반기금 3.7%
+            const total = Math.floor((subtotal + vat + fund) / 10) * 10; // 10원 미만 절사
+
+            return { total, tier: tierText, tierClass };
+        }
+
+        // 제품 월간 kWh 계산 (월 30일 기준)
+        function calcMonthlyKwh(watts, hours) {
+            return (watts * hours * 30) / 1000;
+        }
+
+        // 빠른 추가 함수
+        function quickAdd(name, watts, hours) {
+            const newId = Date.now();
+            appliances.push({ id: newId, name, watts, hours });
+            updateUI();
+            showToast(`'${name}' 제품이 추가되었습니다.`);
+        }
+
+        // 제품 삭제 함수
+        function removeAppliance(id) {
+            const target = appliances.find(a => a.id === id);
+            appliances = appliances.filter(a => a.id !== id);
+            updateUI();
+            if (target) showToast(`'${target.name}' 제품이 삭제되었습니다.`);
+        }
+
+        // 개별 제품 사용 시간 실시간 수정
+        function updateHours(id, newHours) {
+            const parsed = parseFloat(newHours);
+            if (isNaN(parsed) || parsed < 0 || parsed > 24) return;
+            const item = appliances.find(a => a.id === id);
+            if (item) {
+                item.hours = parsed;
+                updateUI(false); // 입력 포커스 유지를 위해 목록은 다시 그리지 않음
+            }
+        }
+
+        // 전체 UI 및 차트 업데이트
+        function updateUI(renderList = true) {
+            const reductionRate = parseInt(reductionSlider.value, 10) / 100;
+            reductionPercentText.textContent = reductionSlider.value;
+
+            let totalCurrentKwh = 0;
+            let totalReducedKwh = 0;
+
+            const labels = [];
+            const currentData = [];
+            const reducedData = [];
+
+            appliances.forEach(item => {
+                const currentKwh = calcMonthlyKwh(item.watts, item.hours);
+                const reducedKwh = currentKwh * (1 - reductionRate);
+                totalCurrentKwh += currentKwh;
+                totalReducedKwh += reducedKwh;
+
+                labels.push(item.name);
+                currentData.push(Number(currentKwh.toFixed(1)));
+                reducedData.push(Number(reducedKwh.toFixed(1)));
+            });
+
+            // 요금 계산
+            const currentBill = calculateElectricityBill(totalCurrentKwh);
+            const reducedBill = calculateElectricityBill(totalReducedKwh);
+            const savedKwh = totalCurrentKwh - totalReducedKwh;
+            const savedCost = currentBill.total - reducedBill.total;
+
+            // 상단 카드 업데이트
+            document.getElementById('totalKwh').textContent = totalCurrentKwh.toFixed(1);
+            document.getElementById('totalCost').textContent = currentBill.total.toLocaleString();
+            
+            const tierBadge = document.getElementById('tierBadge');
+            tierBadge.textContent = currentBill.tier;
+            tierBadge.className = `mt-3 text-xs font-semibold px-2.5 py-1 rounded-md inline-block w-fit ${currentBill.tierClass}`;
+
+            document.getElementById('savedCost').textContent = savedCost.toLocaleString();
+            document.getElementById('savedKwh').textContent = savedKwh.toFixed(1);
+            document.getElementById('savedYearly').textContent = (savedCost * 12).toLocaleString();
+
+            // 시뮬레이터 비교 카드 업데이트
+            document.getElementById('compareCurrentCost').textContent = currentBill.total.toLocaleString();
+            document.getElementById('compareCurrentKwh').textContent = totalCurrentKwh.toFixed(1);
+            document.getElementById('compareReducedCost').textContent = reducedBill.total.toLocaleString();
+            document.getElementById('compareReducedKwh').textContent = totalReducedKwh.toFixed(1);
+
+            document.getElementById('itemCount').textContent = `${appliances.length}개`;
+
+            // 제품 목록 렌더링
+            if (renderList) {
+                applianceList.innerHTML = '';
+                if (appliances.length === 0) {
+                    applianceList.innerHTML = `
+                        <div class="text-center py-8 text-slate-400 text-sm border-2 border-dashed border-slate-200 rounded-xl">
+                            등록된 전자제품이 없습니다.<br>위에서 제품을 추가해 주세요.
+                        </div>
+                    `;
+                } else {
+                    appliances.forEach(item => {
+                        const mKwh = calcMonthlyKwh(item.watts, item.hours).toFixed(1);
+                        const card = document.createElement('div');
+                        card.className = 'flex items-center justify-between gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200 hover:border-blue-300 transition';
+                        card.innerHTML = `
+                            <div class="flex-grow min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-bold text-slate-800 text-sm truncate">${item.name}</h3>
+                                    <span class="text-[11px] bg-white border border-slate-200 text-slate-600 px-1.5 py-0.5 rounded font-medium">${item.watts}W</span>
+                                </div>
+                                <div class="flex items-center gap-2 mt-1.5 text-xs text-slate-500">
+                                    <span>하루</span>
+                                    <input type="number" min="0" max="24" step="0.5" value="${item.hours}"
+                                        oninput="updateHours(${item.id}, this.value)"
+                                        class="w-16 px-2 py-0.5 bg-white border border-slate-300 rounded text-center font-semibold text-slate-700 focus:ring-1 focus:ring-blue-500 outline-none">
+                                    <span>시간</span>
+                                    <span class="text-slate-300">|</span>
+                                    <span class="font-semibold text-blue-600">${mKwh} kWh/월</span>
+                                </div>
+                            </div>
+                            <button onclick="removeAppliance(${item.id})" title="삭제"
+                                class="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                            </button>
+                        `;
+                        applianceList.appendChild(card);
+                    });
+                }
+            }
+
+            // 차트 그리기 / 업데이트
+            renderChart(labels, currentData, reducedData);
+            // 맞춤형 절약 팁 업데이트
+            renderSavingTips();
+        }
+
+        // 제품명 키워드 및 소비전력 기반 전기 절약 팁 반환 함수
+        function getSavingTip(item) {
+            const name = item.name.toLowerCase();
+            if (name.includes('에어컨')) {
+                return '희망 온도를 24~26℃로 유지하고 서큘레이터/선풍기와 함께 사용하면 냉방 효율이 높아집니다. 2주에 한 번 필터를 청소해 주세요.';
+            }
+            if (name.includes('냉장고')) {
+                return '내부를 60~70%만 채워 냉기 순환을 돕고, 벽면과 10cm 이상 간격을 두세요. 뜨거운 음식은 식혀서 보관하는 것이 좋습니다.';
+            }
+            if (name.includes('tv') || name.includes('티비') || name.includes('텔레비전')) {
+                return '화면 밝기를 낮추고 시청하지 않을 때는 멀티탭 스위치를 꺼 대기전력을 차단하세요. 취침 예약 기능도 유용합니다.';
+            }
+            if (name.includes('pc') || name.includes('컴퓨터') || name.includes('노트북')) {
+                return '윈도우 전원 옵션에서 절전 모드를 활성화하고, 잠시 자리를 비울 때는 모니터 전원을 끄는 습관을 들여 보세요.';
+            }
+            if (name.includes('세탁기')) {
+                return '세탁물을 모아 한 번에 돌리고, 냉수 세탁 코스를 활용하면 물 가열에 드는 전력을 크게 줄일 수 있습니다.';
+            }
+            if (name.includes('건조기')) {
+                return '세탁기 탈수 기능을 강하게 설정한 뒤 건조기를 돌리고, 매 사용 후 먼지 필터를 비워주면 건조 시간이 단축됩니다.';
+            }
+            if (name.includes('전자레인지') || name.includes('밥솥')) {
+                return '사용하지 않을 때 플러그를 뽑아 대기전력을 차단하세요. 전기밥솥은 장시간 보온 대신 소분하여 냉동 보관 후 데워 먹는 것이 유리합니다.';
+            }
+            if (name.includes('드라이') || name.includes('히터') || name.includes('난방')) {
+                return '소비전력이 높은 전열기기이므로 사용 시간을 최소화하고, 미사용 시 반드시 플러그를 분리해 안전과 절약을 함께 챙기세요.';
+            }
+            if (item.watts >= 1000) {
+                return '고전력 제품입니다. 다른 고전력 가전과 동시에 사용하지 말고, 꼭 필요한 시간에만 집중적으로 사용하는 것을 권장합니다.';
+            }
+            return '사용하지 않을 때는 멀티탭 개별 스위치를 끄거나 플러그를 뽑아 불필요한 대기전력을 줄여보세요.';
+        }
+
+        // 맞춤형 절약 팁 UI 렌더링
+        function renderSavingTips() {
+            const container = document.getElementById('savingTipsContainer');
+            if (!container) return;
+
+            container.innerHTML = '';
+
+            if (appliances.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full text-center py-6 text-slate-400 text-sm border-2 border-dashed border-slate-200 rounded-xl">
+                        전자제품을 추가하면 제품별 맞춤형 절약 방법이 표시됩니다.
+                    </div>
+                `;
+                return;
+            }
+
+            // 월간 전력 소비량이 높은 순서대로 정렬하여 팁 제공
+            const sortedAppliances = [...appliances].sort((a, b) =>
+                calcMonthlyKwh(b.watts, b.hours) - calcMonthlyKwh(a.watts, a.hours)
+            );
+
+            sortedAppliances.forEach(item => {
+                const tipText = getSavingTip(item);
+                const mKwh = calcMonthlyKwh(item.watts, item.hours).toFixed(1);
+                const card = document.createElement('div');
+                card.className = 'p-4 rounded-xl bg-amber-50/50 border border-amber-200/80 hover:border-amber-300 transition';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <h3 class="font-bold text-slate-800 text-sm truncate">${item.name}</h3>
+                        <span class="text-[11px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full shrink-0">${mKwh} kWh</span>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">${tipText}</p>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderChart(labels, currentData, reducedData) {
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '현재 월간 소비량 (kWh)',
+                            data: currentData,
+                            backgroundColor: 'rgba(37, 99, 235, 0.85)',
+                            borderRadius: 6,
+                            borderSkipped: false,
+                        },
+                        {
+                            label: '시간 단축 후 (kWh)',
+                            data: reducedData,
+                            backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                            borderRadius: 6,
+                            borderSkipped: false,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                font: { family: "'Inter', 'Noto Sans KR', sans-serif", size: 12 },
+                                usePointStyle: true,
+                                boxWidth: 8
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            padding: 10,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.dataset.label}: ${context.raw} kWh`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            title: {
+                                display: true,
+                                text: 'kWh / 월',
+                                font: { size: 11 }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                font: { family: "'Inter', 'Noto Sans KR', sans-serif", size: 12 }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 이벤트 리스너 등록
+        applianceForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('appName').value.trim();
+            const watts = parseFloat(document.getElementById('appWatts').value);
+            const hours = parseFloat(document.getElementById('appHours').value);
+
+            if (!name || isNaN(watts) || isNaN(hours)) return;
+
+            appliances.push({
+                id: Date.now(),
+                name,
+                watts,
+                hours
+            });
+
+            applianceForm.reset();
+            updateUI();
+            showToast(`'${name}' 제품이 추가되었습니다.`);
+        });
+
+        reductionSlider.addEventListener('input', () => {
+            updateUI(false);
+        });
+
+        // 초기 실행
+        window.onload = () => {
+            updateUI();
+        };
+    </script>
+</body>
+</html>
